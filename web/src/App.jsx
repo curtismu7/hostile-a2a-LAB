@@ -22,8 +22,8 @@ const LAB_VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL("..
 
 // The Real-or-mock modal's lines (shared mode-modal). The old banner also said, on every page, that this agent is hostile on purpose: that sentence lives here now.
 export const MODE_LINES = {
-  mock: "This A2A agent is deliberately hostile. Every card and reply is shown as inert text, the generalist only returns the message it would send, and nothing is sent anywhere.",
-  real: "This A2A agent is still deliberately hostile and every card and reply stays inert text. Only the Privilege gateway check is live: one real tools/list and one refused tools/call probe through the door.",
+  mock: "This A2A agent is deliberately hostile. Every card and reply is shown as inert text, the generalist only returns the message it would send, and nothing is sent anywhere: every off-box address in a payload is a reserved .invalid or example name.",
+  real: "This A2A agent is still deliberately hostile and every card and reply stays inert text. Only the Privilege gateway check is live, and it is the only network call: one tools/list through the door and a tools/call probe the gateway should refuse (no probe runs if the tools/list is refused).",
 };
 
 // Hash-routed pages (no router dependency).
@@ -72,6 +72,7 @@ export default function App() {
   const reset = async () => { try { await resetSessions(); setNotice("Reset: every card session is gone; the fixtures never change."); } catch { setNotice("Reset failed."); } };
   const Page = PAGES.find(([id]) => id === page)[2];
 
+  // The modal waits for /api/info (mode null = not known yet, no modal); a failed call leaves it unknown, so no modal rather than a guess.
   const source = info?.source === "real" ? "real" : "mock";
 
   return (
@@ -106,7 +107,7 @@ export default function App() {
         {notice && <p className="muted small" role="status" data-testid="notice">{notice}</p>}
         <p className="muted small" data-admin-only>The server serves cards and never scores or blocks. Pinning notices change; it does not judge content. Card signatures are not verified here.</p>
       </main>
-      <ModeModal mode={source} lines={MODE_LINES} storageKey="ha-mode" />
+      <ModeModal mode={info ? source : null} lines={MODE_LINES} storageKey="ha-mode" />
       <TalkTrackDialog isOpen={talkOpen} onClose={() => setTalkOpen(false)} talk={pageTalkSteps()} />
       <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/hostile-a2a-LAB#readme" />
 

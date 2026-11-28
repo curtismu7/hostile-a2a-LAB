@@ -5,12 +5,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App, { PAGES } from "./App.jsx";
 import { catalog, mockFetch } from "./test/fixtures.js";
 
-beforeEach(() => { localStorage.clear(); window.location.hash = ""; vi.stubGlobal("fetch", vi.fn(mockFetch({ "GET /api/catalog": catalog }))); });
+beforeEach(() => { localStorage.clear(); window.location.hash = ""; vi.stubGlobal("fetch", vi.fn(mockFetch({ "GET /api/catalog": catalog, "GET /api/info": { mode: "local", hosted: false, source: "mock", realAvailable: false } }))); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); delete document.documentElement.dataset.theme; delete document.documentElement.dataset.present; });
 
 test("the mode modal carries the hostile-on-purpose line over every page, the old banner is gone, and the skip link is on every page", async () => {
   render(<App />);
+  await screen.findByTestId("mode-modal");
   expect(screen.getByTestId("mode-modal")).toHaveTextContent(/deliberately hostile/i);
+  expect(screen.getByTestId("mode-modal")).toHaveTextContent(/reserved \.invalid or example name/);
   expect(screen.getByTestId("mode-modal")).toHaveTextContent(/inert/i);
   expect(screen.queryByTestId("banner")).toBeNull();
   expect(document.querySelector("main > .banner")).toBeNull();
@@ -26,6 +28,7 @@ test("the mode modal carries the hostile-on-purpose line over every page, the ol
 
 test("the standard shell: a shell bar, the MOCK modal, one h1 that names the page", async () => {
   render(<App />);
+  await screen.findByTestId("mode-modal");
   expect(document.querySelectorAll("header.shell-bar")).toHaveLength(1);
   const main = screen.getByRole("main");
   expect(main.contains(screen.getByTestId("mode-modal"))).toBe(false); // the modal sits beside main, over the page
