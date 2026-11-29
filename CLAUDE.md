@@ -8,7 +8,7 @@ Tier: Demo. A deliberately hostile A2A specialist serves a poisoned Agent Card; 
 - `GET /api/health` answers `demo-health/1` for the shelf.
 
 ## Rules that bite
-- Offline only: no outbound call of any kind. The Agent Card payloads are static data; the wire output is pinned by tests.
+- Offline only: no outbound call of any kind. The Agent Card payloads are static data; the wire output is pinned by tests. The served app is always Mock (`/api/info` says `source: mock`, `realAvailable: false`), and the two routes that could reach a gateway, `POST /api/mode` real and `POST /api/gateway-check`, answer 409 `mock_mode` before any settings are read or any socket is opened (`server/test/modeGate.test.js`). The `source: 'real'` option of `createApp` exists for that test only; the gateway client (`gatewayReal.js`) is the one outbound code path and nothing in the served app reaches it.
 - Nothing in A2A discovery inspects card text — the demo's point. Defense sits where the card is consumed (the pinned client), never in the server.
 - `web/src/standalone-ui.css` is the vendored shared stylesheet (AI-DEMO-Standalone canonical; hash pinned in `scripts/standalone-ui.sha256`). Do not edit it. UI patterns: `AI-DEMO-Standalone/shared/STANDALONE-UI-PATTERNS.md`; check with that repo's `scripts/check-ui-patterns.sh`.
 - The secrets gate (`npm run check:forbidden`, CI job with the owner's secret) fails on a string from the owner's list. No identifiers from other projects; `.invalid` hosts only.

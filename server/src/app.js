@@ -62,7 +62,7 @@ function checkVariant(body) {
   return null;
 }
 
-export function createApp({ health = defaultHealth(), sessions = createSessions(), publicBaseUrl, port, customer = loadCustomer(), decisionLog = stdoutSink, clock = () => Date.now(), runStore = createRunStore(),
+export function createApp({ source = 'mock', health = defaultHealth(), sessions = createSessions(), publicBaseUrl, port, customer = loadCustomer(), decisionLog = stdoutSink, clock = () => Date.now(), runStore = createRunStore(),
   labHosts = parseLabHosts(process.env.LAB_ALLOWED_HOSTS), labPort = Number(process.env.PORT) || 4750 } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -78,24 +78,29 @@ export function createApp({ health = defaultHealth(), sessions = createSessions(
   api.use(express.json({ limit: '8kb' }));
   api.use(workspaceMiddleware());
   api.use('/health', health.router);
-  // Rule 19: the Mock/Real toggle's API. This app is mock only (an offline hostile server and an offline victim, no model, no network),
-  // so Real is never available. There is no hosted build, so there is no 403 path.
+  // Rule 19: the Mock/Real toggle's API. The served app is mock only (an offline hostile server and an offline victim, no model, no network):
+  // `source` is 'mock' and nothing in the server changes it, so Real is never available. There is no hosted build, so there is no 403 path.
+  // The `source` option exists only so a test can run the server in the real mode; the served app never passes it.
+  // Both routes that could reach a gateway answer 409 mock_mode in Mock BEFORE any settings are read or any socket is opened.
   const NO_REAL = 'Real is not available: this app has no live version (an offline hostile server and an offline victim, no model, no network). Mock is the whole demo.';
-  const infoBody = (req) => ({ mode: 'local', hosted: false, source: 'mock', realAvailable: false, workspaceId: req?.workspaceId ?? 'default' });
+  const mockMode = (res) => res.status(409).json({ error: 'mock_mode', message: NO_REAL });
+  const infoBody = (req) => ({ mode: 'local', hosted: false, source, realAvailable: source === 'real', workspaceId: req?.workspaceId ?? 'default' });
   api.get('/info', (req, res) => res.json(infoBody(req)));
   api.post('/mode', (req, res) => {
     const b = req.body;
     if (b === null || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).length !== 1 || !['mock', 'real'].includes(b.source)) return bad(res, 'body must be exactly {source: "mock" or "real"}');
     if (b.source === 'real') {
+      if (source !== 'real') return mockMode(res);
       const door = realDoorFrom();
       if (!door) return bad(res, NO_REAL, 409);
-      return res.json({ ...infoBody(), source: 'real', doors: door.apps, gateway: door.origin });
+      return res.json({ ...infoBody(), doors: door.apps, gateway: door.origin });
     }
-    return res.json(infoBody(req));
+    return res.json({ ...infoBody(req), source: 'mock' });
   });
 
   // One real gateway check: tools/list through the door, then the gateway's refusal for a tool nothing grants.
   api.post('/gateway-check', async (req, res) => {
+    if (source !== 'real') return mockMode(res);
     const door = realDoorFrom();
     if (!door) return res.status(409).json({ error: 'real_not_available', message: 'Real is not configured (the HAA_* settings are missing).' });
     if (req.body && Object.keys(req.body).some((k) => !['app', 'caller'].includes(k))) return res.status(400).json({ error: 'bad_request', detail: 'the only accepted body fields are { "app", "caller" }' });

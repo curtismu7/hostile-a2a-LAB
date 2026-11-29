@@ -195,6 +195,8 @@ file (`~/Development/.env`, or the file `STANDALONE_ENV` names).
 | Caller | agent access key `HAA_GW_KEY_LAB_AGENT` (write-only, never shown) |
 | Backend | `aggregate` = the gateway's MCP aggregate over `opensearch` (9 tools) + `banking-mcp` (33 tools); `aggregate-limited` = the same members with a tool filter |
 
+**The served app is Mock only today:** `/api/info` always answers `source: mock, realAvailable: false`, and `POST /api/mode` real and `POST /api/gateway-check` answer 409 `mock_mode` before any settings are read or any network access, even when the `HAA_*` settings exist. The description below is what the gateway check does when the server runs in the real mode (only a test starts it so: `createApp({ source: 'real' })`).
+
 **What runs in Real:** the **Privilege gateway check** (`POST /api/gateway-check`, card on the
 page) — one live `tools/list` through the door with the key, then one `tools/call` probe of a
 tool no policy grants, so you see the gateway's own refusal shape. The gateway's words come

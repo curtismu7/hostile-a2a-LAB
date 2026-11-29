@@ -36,7 +36,7 @@ test("the served app answers mock (REAL is dormant: the server hard-codes source
   expect(modal()).toHaveTextContent(/reserved \.invalid or example name/);
 });
 
-test("REAL wording (reachable only through POST /api/mode when the HAA_* settings exist): the live edge is named and the probe is one the gateway should refuse", async () => {
+test("REAL wording (the served server never reaches REAL, so this stubs a server that does): the live edge is named and the probe is one the gateway should refuse", async () => {
   vi.stubGlobal("fetch", vi.fn(mockFetch({ "GET /api/catalog": catalog, "GET /api/info": { mode: "local", hosted: false, source: "mock", realAvailable: false }, "POST /api/mode": (b) => ({ mode: "local", hosted: false, source: b.source, realAvailable: false }) })));
   render(<App />);
   await screen.findByTestId("mode-modal");
