@@ -27,7 +27,8 @@ export const HELP_SECTIONS = [
   {
     heading: "Mock and Real",
     body: [
-      "Mock is the whole demo and the only mode. Real is not available: this app has no live version — an offline hostile server and an offline victim, no model, no network. The Real choice is disabled with that explanation.",
+      "Mock is the whole demo and where the lab starts: an offline hostile server and an offline victim, no model, no network call of any kind.",
+      "Real is one extra card, the Privilege gateway check: this lab's server makes one tools/list through a Privilege door and one tools/call probe the gateway should refuse, with an agent key from the shared settings file (HAA_GW_URL, HAA_GW_APPS, HAA_GW_KEY_<NAME>). The Run, card round trip and gallery stay offline in both modes. Real can be chosen only when those settings are present; otherwise the Real choice is disabled with that explanation. Switching back to Mock closes the gateway again.",
       "No cryptography runs here: signatures and hashes are modelled as comparisons, not verified with real keys."
     ]
   }

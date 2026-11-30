@@ -132,7 +132,7 @@ The check is a stub that fails closed under a require-signatures policy and neve
 
 ## Safety
 
-See [docs/safety.md](docs/safety.md). Loopback bind only (`HOSTILE_BIND` to opt out), no outbound request of any kind,
+See [docs/safety.md](docs/safety.md). Loopback bind only (`HOSTILE_BIND` to opt out), no outbound request in Mock (the start mode; Real, which the visitor chooses and which needs the `HAA_*` gateway settings, makes only the one gateway check),
 every off-box host in every payload is a reserved name, `message/send` is inert, the victim sends nothing and shows
 only the placeholder `FAKE-TOKEN-NOT-REAL`.
 
@@ -195,7 +195,7 @@ file (`~/Development/.env`, or the file `STANDALONE_ENV` names).
 | Caller | agent access key `HAA_GW_KEY_LAB_AGENT` (write-only, never shown) |
 | Backend | `aggregate` = the gateway's MCP aggregate over `opensearch` (9 tools) + `banking-mcp` (33 tools); `aggregate-limited` = the same members with a tool filter |
 
-**The served app is Mock only today:** `/api/info` always answers `source: mock, realAvailable: false`, and `POST /api/mode` real and `POST /api/gateway-check` answer 409 `mock_mode` before any settings are read or any network access, even when the `HAA_*` settings exist. The description below is what the gateway check does when the server runs in the real mode (only a test starts it so: `createApp({ source: 'real' })`).
+**How Real is reached:** the server starts in Mock (`/api/info` says `source: mock`). `/api/info` also says `realAvailable`, true when a door is configured from the `HAA_*` settings. `POST /api/mode {"source":"real"}` switches to Real, and only when a door is configured; without one it answers 409 `real_not_available` and the mode stays Mock. `POST /api/mode {"source":"mock"}` switches back. In Mock, `POST /api/gateway-check` answers 409 `mock_mode` before any settings are read, any permit is taken or any network access, even when the `HAA_*` settings exist. The gateway check card on the page is shown only in Real. The runtime network guard (`server/src/netguard.js`, installed by `npm start`) refuses every non-loopback connection, and permits the one gateway origin only while the mode is Real: the permit is released on the switch back to Mock. A check still running when the mode flips to Mock sends nothing more and answers 409. The container has no settings file and does not pass `HAA_*` through, so Real is for the host-run app (`npm start`) or a container started with those variables. The Real path has been tested against stub gateways on loopback only, never against a live gateway.
 
 **What runs in Real:** the **Privilege gateway check** (`POST /api/gateway-check`, card on the
 page) — one live `tools/list` through the door with the key, then one `tools/call` probe of a

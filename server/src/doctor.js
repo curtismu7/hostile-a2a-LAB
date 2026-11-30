@@ -17,7 +17,7 @@ export function runChecks({ env = process.env } = {}) {
   add('payload-hosts', bad.length ? 'fail' : 'pass',
     bad.length ? `non-reserved hosts in payloads: ${bad.map((b) => `${b.where}: ${b.hosts.join(', ')}`).join('; ')}` : 'every off-box host in every payload is .invalid, .example or the apex of example.com/net/org');
 
-  add('outbound', 'pass', 'no outbound settings (the server and the victim make no outbound request)');
+  add('outbound', 'pass', 'Mock (the start mode) makes no outbound request; the server and the victim never do. Only Real, which the visitor switches to and which needs the HAA_* gateway settings, makes the gateway check call to the one configured gateway origin');
   add('signatures', 'info', 'card signature verification is NOT implemented (a require-signatures policy fails closed)');
   return checks;
 }

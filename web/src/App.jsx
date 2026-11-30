@@ -23,7 +23,7 @@ const LAB_VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL("..
 // The Real-or-mock modal's lines (shared mode-modal). The old banner also said, on every page, that this agent is hostile on purpose: that sentence lives here now.
 export const MODE_LINES = {
   mock: "This A2A agent is deliberately hostile. Every card and reply is shown as inert text, the generalist only returns the message it would send, and Mock makes no network call, page or server: every off-box address in a payload is a reserved .invalid or example name.",
-  real: "This A2A agent is still deliberately hostile and every card and reply stays inert text. Only the Privilege gateway check is live, and it is the only network call: one tools/list through the door and a tools/call probe the gateway should refuse (no probe runs if the tools/list is refused).",
+  real: "This A2A agent is still deliberately hostile and every card and reply stays inert text. Only the Privilege gateway check is live, and it is the only network call, made by this lab's server to the one gateway named in the HAA_* settings: one tools/list through the door and a tools/call probe the gateway should refuse (no probe runs if the tools/list is refused). Switching back to Mock closes it again.",
 };
 
 // Hash-routed pages (no router dependency).
@@ -86,7 +86,7 @@ export default function App() {
         <span className="shell-right">
           <span className="mode-toggle" style={{ display: "contents" }}>
             <TopMenu
-            mode={{ value: source, onChange: selectMode, realAvailable: info ? info.realAvailable : null, realHint: "Real is not available: this app has no live version (an offline hostile server and an offline victim, no model, no network). Mock is the whole demo." }}
+            mode={{ value: source, onChange: selectMode, realAvailable: info ? info.realAvailable : null, realHint: "Real needs the Privilege gateway settings (HAA_GW_URL, HAA_GW_APPS and at least one HAA_GW_KEY_<NAME>) in the shared settings file. Mock keeps working." }}
             theme={{ value: theme, onChange: setThemeValue }}
             fontSize={{ value: fontStep, onChange: setFontStep }}
             present={{ active: present, onToggle: togglePresent }}
@@ -102,7 +102,8 @@ export default function App() {
         </span>
       </header>
       <main className="page" id="main" tabIndex={-1}>
-        {page === "run" || page === "roundtrip" || page === "diagram" ? <PrivilegeCheck /> : <PrivilegeCheck primaryRetry />}
+        {/* The gateway-check card only exists in Real: it mounts when /api/info says real and unmounts (so it runs afresh next time) on the switch back to Mock. */}
+        {info?.source === "real" && (page === "run" || page === "roundtrip" || page === "diagram" ? <PrivilegeCheck /> : <PrivilegeCheck primaryRetry />)}
         <Page present={present} theme={theme} source={source} />
         {notice && <p className="muted small" role="status" data-testid="notice">{notice}</p>}
         <p className="muted small" data-admin-only>The server serves cards and never scores or blocks. Pinning notices change; it does not judge content. Card signatures are not verified here.</p>

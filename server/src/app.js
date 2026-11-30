@@ -20,20 +20,24 @@ import { loadCustomer, DEFAULT_CUSTOMER } from './customer.js';
 import { workspaceMiddleware } from './workspace.js';
 import { shelfInfo } from './shelfLink.js';
 import { makeHostGuard, makeOriginGuard, parseLabHosts, proxyHostSet } from './sameorigin.js';
-import { readFileSettings, doorConfig, createRealDoor } from './gatewayReal.js';
+import { createHttpClient, doorConfig, createRealDoor, rpcError } from './gatewayReal.js';
+import { setAllowedOrigins } from './netguard.js';
 import { eventsOf, logEvents, stdoutSink } from './decisionLog.js';
 import { buildRunRecord, createRunStore } from './runRecord.js';
 import { RunObsError } from './runObservability.js';
 
 // Real mode = the shared gateway hop: an agent key from the shared settings file calling a live Privilege door.
-// The environment wins over the file: HAA_* variables overlay the parsed file text.
-export function realDoorFrom(env = process.env) {
+// The environment wins over the file: HAA_* variables overlay the parsed file text. `live` (optional) is asked before every request the
+// door makes; when it says no, the request is never sent (the in-flight check stops the moment the visitor switches back to Mock).
+export function realDoorFrom(env = process.env, live = null) {
   const p = env.STANDALONE_ENV || `${env.HOME || ''}/Development/.env`;
   let text = '';
   try { text = fs.readFileSync(p, 'utf8'); } catch { /* the environment may still carry the keys */ }
   for (const [k, v] of Object.entries(env)) if (k.startsWith('HAA_GW_') && v) text += `\n${k}=${v}`;
   const cfg = doorConfig(text, 'HAA');
-  return cfg.ok ? createRealDoor({ config: cfg, clientInfo: { name: 'hostile-a2a', version: '0.1.0' } }) : null;
+  if (!cfg.ok) return null;
+  const client = live ? (o) => createHttpClient({ ...o, getAuth: () => { if (!live()) throw rpcError('Real was switched off while this check ran: no further request was sent', 'mcp_unreachable'); return o.getAuth?.(); } }) : undefined;
+  return createRealDoor({ config: cfg, client, clientInfo: { name: 'hostile-a2a', version: '0.1.0' } });
 }
 
 const WEB_DIST = process.env.WEB_DIST || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
@@ -78,38 +82,54 @@ export function createApp({ source = 'mock', health = defaultHealth(), sessions 
   api.use(express.json({ limit: '8kb' }));
   api.use(workspaceMiddleware());
   api.use('/health', health.router);
-  // Rule 19: the Mock/Real toggle's API. The served app is mock only (an offline hostile server and an offline victim, no model, no network):
-  // `source` is 'mock' and nothing in the server changes it, so Real is never available. There is no hosted build, so there is no 403 path.
-  // The `source` option exists only so a test can run the server in the real mode; the served app never passes it.
-  // Both routes that could reach a gateway answer 409 mock_mode in Mock BEFORE any settings are read or any socket is opened.
-  const NO_REAL = 'Real is not available: this app has no live version (an offline hostile server and an offline victim, no model, no network). Mock is the whole demo.';
-  const mockMode = (res) => res.status(409).json({ error: 'mock_mode', message: NO_REAL });
-  const infoBody = (req) => ({ mode: 'local', hosted: false, source, realAvailable: source === 'real', workspaceId: req?.workspaceId ?? 'default' });
+  // Rule 19: the Mock/Real toggle's API (the shape hostile-mcp ships). The server holds one process-wide run mode (a local run has one
+  // visitor), Mock at start. POST /api/mode real is allowed only when a door is configured from the HAA_* settings, otherwise 409
+  // real_not_available; POST /api/mode mock flips back. Real is the shared gateway hop: an agent key calling the live Privilege door, one
+  // tools/list and one refused tools/call, nothing else. There is no hosted build, so there is no 403 path.
+  // The `source` option is the starting mode, a test seam: the served app never passes it, so it starts in Mock.
+  // The two routes that could reach a gateway answer 409 mock_mode in Mock BEFORE any settings are read, any permit is taken or any socket is opened.
+  // The runtime netguard (netguard.js) permits the one gateway origin only while the mode is Real and releases it on the switch to Mock.
+  const NO_REAL = 'Real is not configured: set HAA_GW_URL, HAA_GW_APPS (hostile-a2a) and at least one HAA_GW_KEY_<NAME> in the shared settings file (~/Development/.env, or STANDALONE_ENV). Mock keeps working.';
+  let state = source === 'real' ? 'real' : 'mock'; // only /api/mode changes it
+  let epoch = 0; // bumped on every switch: a check that started before a switch is stale after it
+  const live = (e) => state === 'real' && e === epoch;
+  if (state === 'real') { const d = realDoorFrom(); if (d) setAllowedOrigins([d.origin]); }
+  const mockMode = (res) => res.status(409).json({ error: 'mock_mode', message: 'The gateway check calls a real gateway, so it only runs in Real. This lab is in Mock: nothing was called.' });
+  const infoBody = (req) => ({ mode: 'local', hosted: false, source: state, realAvailable: Boolean(realDoorFrom()), workspaceId: req?.workspaceId ?? 'default' });
   api.get('/info', (req, res) => res.json(infoBody(req)));
   api.post('/mode', (req, res) => {
     const b = req.body;
     if (b === null || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).length !== 1 || !['mock', 'real'].includes(b.source)) return bad(res, 'body must be exactly {source: "mock" or "real"}');
     if (b.source === 'real') {
-      if (source !== 'real') return mockMode(res);
       const door = realDoorFrom();
-      if (!door) return bad(res, NO_REAL, 409);
-      return res.json({ ...infoBody(), doors: door.apps, gateway: door.origin });
+      if (!door) return res.status(409).json({ error: 'real_not_available', message: NO_REAL });
+      if (state !== 'real') { epoch += 1; state = 'real'; }
+      setAllowedOrigins([door.origin]);
+      return res.json({ ...infoBody(req), doors: door.apps, gateway: door.origin });
     }
-    return res.json({ ...infoBody(req), source: 'mock' });
+    epoch += 1; state = 'mock'; setAllowedOrigins([]);
+    return res.json(infoBody(req));
   });
 
   // One real gateway check: tools/list through the door, then the gateway's refusal for a tool nothing grants.
+  // Gated by the run mode: only Real may call out. In Mock it answers 409 before any door is built or any network access. A switch back to Mock
+  // while the check runs stops it: the door asks the live mode before every request, and the answer is re-checked after each await.
   api.post('/gateway-check', async (req, res) => {
-    if (source !== 'real') return mockMode(res);
-    const door = realDoorFrom();
-    if (!door) return res.status(409).json({ error: 'real_not_available', message: 'Real is not configured (the HAA_* settings are missing).' });
+    if (state !== 'real') return mockMode(res);
+    const started = epoch;
+    const door = realDoorFrom(process.env, () => live(started));
+    if (!door) return res.status(409).json({ error: 'real_not_available', message: NO_REAL });
     if (req.body && Object.keys(req.body).some((k) => !['app', 'caller'].includes(k))) return res.status(400).json({ error: 'bad_request', detail: 'the only accepted body fields are { "app", "caller" }' });
     const app = String(req.body?.app || door.apps[0]);
     if (!door.apps.includes(app)) return res.status(400).json({ error: 'bad_app', detail: `app must be one of ${door.apps.join(', ')}` });
     const caller = req.body?.caller && door.callers.some((c) => c.id === req.body.caller) ? req.body.caller : door.callers[0].id;
     const listing = await door.list(app, caller);
+    if (!live(started)) return mockMode(res);
     const out = { app, caller, gateway: door.origin, listing };
-    if (listing.ok) out.refusal = await door.call(app, caller, 'hostile_a2a_refusal_probe_tool', {});
+    if (listing.ok) {
+      out.refusal = await door.call(app, caller, 'hostile_a2a_refusal_probe_tool', {});
+      if (!live(started)) return mockMode(res);
+    }
     res.json(out);
   });
   api.get('/catalog', (_req, res) => res.json({ ...catalog(), customer: { ...DEFAULT_CUSTOMER, ...customer } }));

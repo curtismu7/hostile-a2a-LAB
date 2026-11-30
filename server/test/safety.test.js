@@ -135,7 +135,8 @@ test('server source has no outbound code path, and the demo logic never touches 
   const offenders = walk(SRC).filter((f) => f.endsWith('.js') && BANNED.test(codeOnly(fs.readFileSync(f, 'utf8'))));
   // gatewayReal.js is the family's shared, audited real-hop client (mcp-tools-LAB's measured wire): the one outbound path. Nothing else is exempt,
   // and the no-outbound test above drives /api/run-observability under the network guard.
-  assert.deepEqual(offenders.map((f) => path.relative(SRC, f)).filter((f) => f !== 'gatewayReal.js'), []);
+  // netguard.js is the runtime guard that REFUSES outbound (it names the APIs it wraps); it opens no connection itself.
+  assert.deepEqual(offenders.map((f) => path.relative(SRC, f)).filter((f) => !['gatewayReal.js', 'netguard.js'].includes(f)), []);
   for (const f of ['hostile.js', 'victim.js', 'scenario.js', 'pinning.js', 'scanner.js', 'session.js', 'card.js']) {
     assert.doesNotMatch(fs.readFileSync(path.join(SRC, f), 'utf8'), /node:fs|child_process|writeFile|appendFile|process\.env|\bimport\s*\(/, f);
   }
