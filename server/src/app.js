@@ -85,7 +85,7 @@ export function createApp({ source = 'mock', health = defaultHealth(), sessions 
   // Rule 19: the Mock/Real toggle's API (the shape hostile-mcp ships). The server holds one process-wide run mode (a local run has one
   // visitor), Mock at start. POST /api/mode real is allowed only when a door is configured from the HAA_* settings, otherwise 409
   // real_not_available; POST /api/mode mock flips back. Real is the shared gateway hop: an agent key calling the live Privilege door, one
-  // tools/list and one refused tools/call, nothing else. There is no hosted build, so there is no 403 path.
+  // tools/list and one refused tools/call, each in its own MCP session (initialize handshake, then a session close when the gateway issued a session id), nothing else. There is no hosted build, so there is no 403 path.
   // The `source` option is the starting mode, a test seam: the served app never passes it, so it starts in Mock.
   // The two routes that could reach a gateway answer 409 mock_mode in Mock BEFORE any settings are read, any permit is taken or any socket is opened.
   // The runtime netguard (netguard.js) permits the one gateway origin only while the mode is Real and releases it on the switch to Mock.

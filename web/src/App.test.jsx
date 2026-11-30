@@ -69,9 +69,27 @@ test("the Mock modal line is exact about loopback: it does not claim 'no network
   expect(sentences(MODE_LINES.mock).length).toBe(2);
 });
 
-test("the Help text says what is sent per mode: Mock nothing, Real only the two gateway calls", () => {
+test("the Help text says what is sent per mode: Mock nothing, Real only the gateway check, with its handshake and session close named", () => {
   const all = HELP_SECTIONS.flatMap((s) => s.body).join("\n");
   expect(all).not.toMatch(/nothing is sent anywhere\./);
-  expect(all).toMatch(/In Mock nothing is sent anywhere; Real sends only the two gateway calls/);
+  expect(all).toMatch(/In Mock nothing is sent anywhere; Real sends only the gateway check described under Mock and Real/);
+  expect(all).not.toMatch(/only the two gateway calls/);
   expect(all).not.toMatch(/no network call of any kind/);
+  // The section it points to lists every call: the request pair, the handshake and the session close.
+  const mockAndReal = HELP_SECTIONS.find((s) => s.heading === "Mock and Real").body.join("\n");
+  expect(mockAndReal).toMatch(/tools\/list/);
+  expect(mockAndReal).toMatch(/tools\/call/);
+  expect(mockAndReal).toMatch(/initialize handshake/);
+  expect(mockAndReal).toMatch(/session close/);
+});
+
+test("the Real modal line names the handshake and the session close, not just the two requests, in two sentences", () => {
+  const sentences = (t) => t.split(/(?<=\.)\s+(?=[A-Z])/).filter(Boolean);
+  expect(MODE_LINES.real).toMatch(/deliberately hostile/);
+  expect(MODE_LINES.real).toMatch(/tools\/list/);
+  expect(MODE_LINES.real).toMatch(/tools\/call/);
+  expect(MODE_LINES.real).toMatch(/initialize handshake/);
+  expect(MODE_LINES.real).toMatch(/session close/);
+  expect(MODE_LINES.real).not.toMatch(/only network call/);
+  expect(sentences(MODE_LINES.real).length).toBe(2);
 });

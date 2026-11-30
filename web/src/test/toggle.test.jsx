@@ -45,9 +45,9 @@ test("REAL wording (after the switch to Real, /api/info answering real): the liv
   await waitFor(() => expect(modal()).toHaveAttribute("data-mode", "real"));
   expect(modal()).toHaveTextContent(/REAL/);
   expect(modal()).toHaveTextContent(/deliberately hostile/);
-  expect(modal()).toHaveTextContent(/Only the Privilege gateway check is live/);
+  expect(modal()).toHaveTextContent(/Real sends only the Privilege gateway check/);
   expect(modal()).toHaveTextContent(/a tools\/call probe the gateway should refuse/);
-  expect(modal()).toHaveTextContent(/no probe runs if the tools\/list is refused/);
+  expect(modal()).toHaveTextContent(/skipped if the tools\/list is refused/);
 });
 
 test("Got it closes the modal for the session; MOCK dismissed does not hide REAL after a switch", async () => {
