@@ -182,7 +182,7 @@ and the Docker socket is never mounted.
 
 ## Real mode: through the PingOne Privilege gateway
 
-Real mode here is one live call through the SE PingOne Privilege gateway (its URL is the
+Real mode here is one live check (two requests, each in its own MCP session) through the SE PingOne Privilege gateway (its URL is the
 `HAA_GW_URL` value in the shared settings file) with an agent access key from the same settings
 file (`~/Development/.env`, or the file `STANDALONE_ENV` names).
 
@@ -201,6 +201,6 @@ file (`~/Development/.env`, or the file `STANDALONE_ENV` names).
 
 **What runs in Real:** the **Privilege gateway check** (`POST /api/gateway-check`, card on the
 page) — one live `tools/list` through the door with the key, then one `tools/call` probe of a
-tool no policy grants, so you see the gateway's own refusal shape. The gateway's words come
+tool no policy grants, so you see the gateway's own refusal shape. Each of the two requests runs in its own MCP session: an `initialize` handshake and `notifications/initialized` first and, when the gateway issued a session id, a session close (HTTP DELETE) last; a 404 mid-session restarts that session once. The probe is skipped if the `tools/list` is refused. The gateway's words come
 back unaltered (keys scrubbed). Settings keys: `HAA_GW_URL`, `HAA_GW_APPS`,
 `HAA_GW_KEY_<NAME>` (optional `HAA_GW_VERSION`).

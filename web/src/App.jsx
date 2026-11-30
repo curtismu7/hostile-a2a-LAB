@@ -23,7 +23,7 @@ const LAB_VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL("..
 // The Real-or-mock modal's lines (shared mode-modal). The old banner also said, on every page, that this agent is hostile on purpose: that sentence lives here now.
 export const MODE_LINES = {
   mock: "This A2A agent is deliberately hostile. Every card and reply is shown as inert text, the generalist only returns the message it would send, and Mock sends nothing off this machine: every off-box address in a payload is a reserved .invalid or example name.",
-  real: "This A2A agent is still deliberately hostile and every card and reply stays inert text. Only the Privilege gateway check is live, and it is the only network call, made by this lab's server to the one gateway named in the HAA_* settings: one tools/list through the door and a tools/call probe the gateway should refuse (no probe runs if the tools/list is refused). Switching back to Mock closes it again.",
+  real: "This A2A agent is still deliberately hostile and every card and reply stays inert text. Real sends only the Privilege gateway check, from this lab's server to the one gateway named in the HAA_* settings: a tools/list, then a tools/call probe the gateway should refuse (skipped if the tools/list is refused), each in its own MCP session with an initialize handshake and, if the gateway issued a session id, a session close.",
 };
 
 // Hash-routed pages (no router dependency).
