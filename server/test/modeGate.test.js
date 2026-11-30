@@ -53,6 +53,9 @@ async function withServer(opts, fn) {
   try { await fn({ base, post, info }); } finally { health.stop(); await server.close(); }
 }
 
+const NOTHING_CALLED = /Mock: nothing was called/; // the Mock-at-start answer: true, nothing went out
+const STALE = /^Switched to Mock while this check ran; no further request was sent\.?$/; // the in-flight answer: tools/list may already have gone out
+
 const INFO = (source, realAvailable) => ({ mode: 'local', hosted: false, source, realAvailable, workspaceId: 'default' });
 
 test('Mock with HAA_* settings present: /api/gateway-check answers 409 mock_mode and the real netguard records no attempt; info says Real is available but the mode is Mock', async () => {
@@ -62,7 +65,9 @@ test('Mock with HAA_* settings present: /api/gateway-check answers 409 mock_mode
       for (const body of [{}, { app: 'hostile-a2a', caller: 'lab_agent' }]) {
         const r = await post('/api/gateway-check', body);
         assert.equal(r.status, 409);
-        assert.equal((await r.json()).error, 'mock_mode');
+        const b = await r.json();
+        assert.equal(b.error, 'mock_mode');
+        assert.match(b.message, NOTHING_CALLED);
       }
       assert.deepEqual(await info(), INFO('mock', true));
     }));
@@ -174,7 +179,10 @@ test('the in-flight race: a check still running when the mode flips to Mock send
       gw.release();
       const r = await check;
       assert.equal(r.status, 409);
-      assert.equal((await r.json()).error, 'mock_mode');
+      const b = await r.json();
+      assert.equal(b.error, 'mock_mode');
+      assert.match(b.message, STALE);
+      assert.doesNotMatch(b.message, NOTHING_CALLED, 'the tools/list went out before the flip, so "nothing was called" would be false');
       await new Promise((res) => setTimeout(res, 100));
       assert.equal(gw.hits.length, seen, `no request after the flip (saw: ${gw.hits.slice(seen).join(', ')})`);
       assert.ok(!gw.hits.some((h) => h.endsWith('tools/call')), 'the refusal probe never ran');
@@ -192,11 +200,49 @@ test('the in-flight race at the handshake: flipping to Mock while initialize is 
       await post('/api/mode', { source: 'mock' });
       const seen = gw.hits.length;
       gw.release();
-      assert.equal((await check).status, 409);
+      const r = await check;
+      assert.equal(r.status, 409);
+      assert.match((await r.json()).message, STALE);
       await new Promise((res) => setTimeout(res, 100));
       assert.equal(gw.hits.length, seen, `no request after the flip (saw: ${gw.hits.slice(seen).join(', ')})`);
     }));
   } finally { await gw.close(); }
+});
+
+test('Real -> Mock -> Real while a check is held at tools/list: the stale check sends nothing more and answers the stale 409, even though the mode is Real again', async () => {
+  const gw = await stubGateway({ hold: { method: 'tools/list' } });
+  try {
+    await withSettings(gw.url, () => withServer({}, async ({ post, info }) => {
+      assert.equal((await post('/api/mode', { source: 'real' })).status, 200);
+      const stale = post('/api/gateway-check', {});
+      await gw.arrived;
+      assert.equal((await post('/api/mode', { source: 'mock' })).status, 200);
+      assert.equal((await post('/api/mode', { source: 'real' })).status, 200);
+      assert.deepEqual(await info(), INFO('real', true), 'the mode is Real again');
+      assert.deepEqual(allowedHosts(), [new URL(gw.url).hostname], 'and the permit is back');
+      const seen = gw.hits.length;
+      gw.release();
+      const r = await stale;
+      assert.equal(r.status, 409);
+      const b = await r.json();
+      assert.equal(b.error, 'mock_mode');
+      assert.match(b.message, STALE);
+      await new Promise((res) => setTimeout(res, 100));
+      assert.equal(gw.hits.length, seen, `the stale check sent nothing after the flips (saw: ${gw.hits.slice(seen).join(', ')})`);
+      assert.ok(!gw.hits.some((h) => h.endsWith('tools/call')), 'the refusal probe never ran');
+    }));
+  } finally { await gw.close(); }
+});
+
+test('closing a server that is in Real leaves no netguard permit behind (the permit is module-global, so it must not leak into the next test)', async () => {
+  const guard = installNetguard();
+  try {
+    await withSettings('https://gateway.example.invalid', () => withServer({}, async ({ post }) => {
+      assert.equal((await post('/api/mode', { source: 'real' })).status, 200);
+      assert.deepEqual(allowedHosts(), ['gateway.example.invalid']);
+    }));
+    assert.deepEqual(allowedHosts(), [], 'withServer closed the server while it was in Real');
+  } finally { guard.restore(); }
 });
 
 test('the test seam still works: createApp({ source: "real" }) starts in Real, with the doors named on the switch', async () => {

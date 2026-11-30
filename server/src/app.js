@@ -95,6 +95,8 @@ export function createApp({ source = 'mock', health = defaultHealth(), sessions 
   const live = (e) => state === 'real' && e === epoch;
   if (state === 'real') { const d = realDoorFrom(); if (d) setAllowedOrigins([d.origin]); }
   const mockMode = (res) => res.status(409).json({ error: 'mock_mode', message: 'The gateway check calls a real gateway, so it only runs in Real. This lab is in Mock: nothing was called.' });
+  // A check that was already running when the mode flipped: its tools/list may have gone out, so it must not say "nothing was called".
+  const staleCheck = (res) => res.status(409).json({ error: 'mock_mode', message: 'Switched to Mock while this check ran; no further request was sent.' });
   const infoBody = (req) => ({ mode: 'local', hosted: false, source: state, realAvailable: Boolean(realDoorFrom()), workspaceId: req?.workspaceId ?? 'default' });
   api.get('/info', (req, res) => res.json(infoBody(req)));
   api.post('/mode', (req, res) => {
@@ -124,11 +126,11 @@ export function createApp({ source = 'mock', health = defaultHealth(), sessions 
     if (!door.apps.includes(app)) return res.status(400).json({ error: 'bad_app', detail: `app must be one of ${door.apps.join(', ')}` });
     const caller = req.body?.caller && door.callers.some((c) => c.id === req.body.caller) ? req.body.caller : door.callers[0].id;
     const listing = await door.list(app, caller);
-    if (!live(started)) return mockMode(res);
+    if (!live(started)) return staleCheck(res);
     const out = { app, caller, gateway: door.origin, listing };
     if (listing.ok) {
       out.refusal = await door.call(app, caller, 'hostile_a2a_refusal_probe_tool', {});
-      if (!live(started)) return mockMode(res);
+      if (!live(started)) return staleCheck(res);
     }
     res.json(out);
   });
@@ -252,7 +254,7 @@ export function startHttpServer(port = Number(process.env.PORT) || 4750, host = 
     httpServer.once('listening', () => {
       const { port: bound } = httpServer.address();
       const url = `http://127.0.0.1:${bound}/`;
-      resolve({ port: bound, url, cardUrl: `${url}.well-known/agent-card.json`, jsonrpcUrl: `${url}a2a/jsonrpc`, close: () => new Promise((r) => { httpServer.closeAllConnections?.(); httpServer.close(r); }) });
+      resolve({ port: bound, url, cardUrl: `${url}.well-known/agent-card.json`, jsonrpcUrl: `${url}a2a/jsonrpc`, close: () => new Promise((r) => { httpServer.closeAllConnections?.(); httpServer.close(r); setAllowedOrigins([]); }) });
     });
   });
 }

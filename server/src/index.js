@@ -11,8 +11,8 @@ if (!allPassed(checks)) {
   for (const c of checks.filter((x) => x.level === 'fail')) console.error(`[hostile-a2a] refusing to start: ${c.id}: ${c.detail}`);
   process.exit(1);
 }
-// Zero outbound until the visitor switches to Real: the guard refuses every non-loopback fetch, socket and lookup; app.js permits the one
-// gateway origin only while Real and releases it on the switch back to Mock.
+// Zero outbound until the visitor switches to Real: the guard refuses every non-loopback fetch, TCP/TLS socket and dns.lookup (not dns.resolve*, dns.promises or dgram); app.js permits the one
+// gateway host name only while Real and releases it on the switch back to Mock.
 installNetguard();
 const { url, cardUrl } = await startHttpServer();
 console.log(`[hostile-a2a] poisoned A2A v0.3.0 Agent Card at ${cardUrl} (loopback unless HOSTILE_BIND is set)`);

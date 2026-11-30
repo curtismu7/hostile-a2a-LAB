@@ -1,5 +1,6 @@
 // Runtime netguard (the family pattern, from agent-registry-demo's netguard.js, trimmed to what this lab can reach): every non-loopback
-// fetch, socket connect and DNS lookup is refused and recorded, EXCEPT the one gateway origin the Real mode has been permitted.
+// fetch, TCP/TLS socket connect and dns.lookup is refused and recorded, EXCEPT the one gateway host name (any port) the Real mode has been permitted.
+// It does not wrap dns.resolve*, dns.promises or dgram.
 // The permit is empty at start and in Mock; app.js sets it when the visitor switches to Real (with a configured door) and clears it
 // on the switch back to Mock. It is a second wall behind the 409 mock_mode gate, not the first: in Mock nothing calls out at all.
 import dns from 'node:dns';
