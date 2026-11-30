@@ -2,7 +2,8 @@ import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import App, { PAGES } from "./App.jsx";
+import App, { MODE_LINES, PAGES } from "./App.jsx";
+import { HELP_SECTIONS } from "./helpContent.js";
 import { catalog, mockFetch } from "./test/fixtures.js";
 
 beforeEach(() => { localStorage.clear(); window.location.hash = ""; vi.stubGlobal("fetch", vi.fn(mockFetch({ "GET /api/catalog": catalog, "GET /api/info": { mode: "local", hosted: false, source: "mock", realAvailable: false } }))); });
@@ -57,4 +58,20 @@ test("the theme picker and the presenter toggle set the presenter flag", async (
   await userEvent.click(present);
   expect(present).toHaveAttribute("aria-pressed", "true");
   expect(document.documentElement.dataset.present).toBe("1");
+});
+
+test("the Mock modal line is exact about loopback: it does not claim 'no network call', and it still says hostile and reserved names", () => {
+  const sentences = (t) => t.split(/(?<=\.)\s+(?=[A-Z])/).filter(Boolean);
+  expect(MODE_LINES.mock).not.toMatch(/no network call/i);
+  expect(MODE_LINES.mock).toMatch(/nothing off this machine/);
+  expect(MODE_LINES.mock).toMatch(/deliberately hostile/);
+  expect(MODE_LINES.mock).toMatch(/reserved \.invalid or example name/);
+  expect(sentences(MODE_LINES.mock).length).toBe(2);
+});
+
+test("the Help text says what is sent per mode: Mock nothing, Real only the two gateway calls", () => {
+  const all = HELP_SECTIONS.flatMap((s) => s.body).join("\n");
+  expect(all).not.toMatch(/nothing is sent anywhere\./);
+  expect(all).toMatch(/In Mock nothing is sent anywhere; Real sends only the two gateway calls/);
+  expect(all).not.toMatch(/no network call of any kind/);
 });
