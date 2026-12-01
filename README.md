@@ -182,7 +182,7 @@ and the Docker socket is never mounted.
 
 ## Real mode: through the PingOne Privilege gateway
 
-Real mode here is one live check (two requests, each in its own MCP session) through the SE PingOne Privilege gateway (its URL is the
+Real mode here is one live check (a `tools/list` and then, only after a successful listing, a `tools/call` probe; each request in its own MCP session) through the SE PingOne Privilege gateway (its URL is the
 `HAA_GW_URL` value in the shared settings file) with an agent access key from the same settings
 file (`~/Development/.env`, or the file `STANDALONE_ENV` names).
 
@@ -200,7 +200,7 @@ file (`~/Development/.env`, or the file `STANDALONE_ENV` names).
 **Keep the bind on loopback when `HAA_*` is configured.** With `HOSTILE_BIND` set to a non-loopback address, a LAN client that sends a write with no `Origin` header and `Host: 127.0.0.1` passes the host and same-origin checks and can switch the lab to Real and run the gateway check with the lab's agent key (before Real was reachable those routes always answered 409). The default is not affected: the server binds loopback, and `docker-compose.yml` publishes loopback only. The container has no `HAA_*` settings unless you pass them in.
 
 **What runs in Real:** the **Privilege gateway check** (`POST /api/gateway-check`, card on the
-page) — one live `tools/list` through the door with the key, then one `tools/call` probe of a
-tool no policy grants, so you see the gateway's own refusal shape. Each of the two requests runs in its own MCP session: an `initialize` handshake and `notifications/initialized` first and, when the gateway issued a session id, a session close (HTTP DELETE) last; a 404 mid-session restarts that session once. The probe is skipped if the `tools/list` is refused. The gateway's words come
+page) — one live `tools/list` through the door with the key, then, only if that listing succeeded, one `tools/call` probe of a
+tool no policy grants, so you see the gateway's own refusal shape. Each request that runs (two when the listing succeeds, one when it is refused) is in its own MCP session: an `initialize` handshake and `notifications/initialized` first and, when the gateway issued a session id, a session close (HTTP DELETE) last; a 404 mid-session restarts that session once. The probe is skipped if the `tools/list` is refused (the check then reports the listing refusal and makes no `tools/call`). The gateway's words come
 back unaltered (keys scrubbed). Settings keys: `HAA_GW_URL`, `HAA_GW_APPS`,
 `HAA_GW_KEY_<NAME>` (optional `HAA_GW_VERSION`).

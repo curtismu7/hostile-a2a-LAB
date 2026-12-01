@@ -28,7 +28,7 @@ export const HELP_SECTIONS = [
     heading: "Mock and Real",
     body: [
       "Mock is the whole demo and where the lab starts: an offline hostile server and an offline victim, no model, and nothing sent off this machine.",
-      "Real is one extra card, the Privilege gateway check: this lab's server makes one tools/list through a Privilege door and one tools/call probe the gateway should refuse, each in its own MCP session (an initialize handshake first and, if the gateway issued a session id, a session close last), with an agent key from the shared settings file (HAA_GW_URL, HAA_GW_APPS, HAA_GW_KEY_<NAME>). The Run, card round trip and gallery stay offline in both modes. Real can be chosen only when those settings are present; otherwise the Real choice is disabled with that explanation. Switching back to Mock closes the gateway again.",
+      "Real is one extra card, the Privilege gateway check: this lab's server makes one tools/list through a Privilege door, then one tools/call probe the gateway should refuse (skipped if the tools/list is refused), each in its own MCP session, so the initialize handshake is repeated for each session that runs (a handshake first and, if the gateway issued a session id, a session close last), with an agent key from the shared settings file (HAA_GW_URL, HAA_GW_APPS, HAA_GW_KEY_<NAME>). The Run, card round trip and gallery stay offline in both modes. Real can be chosen only when those settings are present; otherwise the Real choice is disabled with that explanation. Switching back to Mock closes the gateway again.",
       "No cryptography runs here: signatures and hashes are modelled as comparisons, not verified with real keys."
     ]
   }

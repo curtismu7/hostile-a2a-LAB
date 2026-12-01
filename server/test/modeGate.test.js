@@ -19,7 +19,7 @@ import { KEY, withNoSettings, withSettings } from './realSettings.js';
 
 // A stub MCP gateway on loopback: initialize, tools/list, and a refusal for every tools/call. Counts requests.
 // hold: { method } makes the first request of that method wait until release() is called (reached resolves when it arrives).
-async function stubGateway({ hold } = {}) {
+async function stubGateway({ hold, refuseList } = {}) {
   const hits = [];
   let release; let reached;
   const gate = new Promise((r) => { release = r; });
@@ -36,6 +36,7 @@ async function stubGateway({ hold } = {}) {
       const reply = (result, error) => res.writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': 's1' }).end(JSON.stringify({ jsonrpc: '2.0', id: m.id, ...(error ? { error } : { result }) }));
       if (m.method === 'initialize') return reply({ protocolVersion: '2025-06-18', serverInfo: { name: 'stub-gateway', version: '0' }, capabilities: {} });
       if (m.id === undefined) return res.writeHead(202).end();
+      if (m.method === 'tools/list' && refuseList) return reply(undefined, { code: -32001, message: 'refused by policy: listing not allowed' });
       if (m.method === 'tools/list') return reply({ tools: [{ name: 'whoami', description: 'who am i' }] });
       return reply(undefined, { code: -32001, message: 'refused by policy: no grant for this tool' });
     });
@@ -126,6 +127,40 @@ test('Real through the served path: Mock at start, POST /api/mode real with a do
   } finally { guard.restore(); await gw.close(); }
   assert.ok(gw.hits.length > 0, 'the stub gateway was called');
   assert.deepEqual(guard.attempts, [], 'only loopback was touched');
+});
+
+test('what the docs and the Help text say about the requests: two sessions, each with its own initialize handshake and session close, when the listing succeeds', async () => {
+  const gw = await stubGateway();
+  try {
+    await withSettings(gw.url, () => withServer({}, async ({ post }) => {
+      await post('/api/mode', { source: 'real' });
+      assert.equal((await post('/api/gateway-check', {})).status, 200);
+    }));
+  } finally { await gw.close(); }
+  const count = (h) => gw.hits.filter((x) => x === h).length;
+  assert.equal(count('POST initialize'), 2, 'the handshake runs once per session, so twice');
+  assert.equal(count('POST notifications/initialized'), 2);
+  assert.equal(count('POST tools/list'), 1);
+  assert.equal(count('POST tools/call'), 1);
+  assert.equal(gw.hits.filter((x) => x.startsWith('DELETE')).length, 2, 'each session is closed');
+});
+
+test('the probe only follows a successful listing: when tools/list is refused there is no tools/call, one session only, and the reply carries no refusal probe', async () => {
+  const gw = await stubGateway({ refuseList: true });
+  let b;
+  try {
+    await withSettings(gw.url, () => withServer({}, async ({ post }) => {
+      await post('/api/mode', { source: 'real' });
+      const r = await post('/api/gateway-check', {});
+      assert.equal(r.status, 200);
+      b = await r.json();
+    }));
+  } finally { await gw.close(); }
+  assert.equal(b.listing.ok, false);
+  assert.equal(b.refusal, undefined, 'no probe result');
+  assert.ok(!gw.hits.includes('POST tools/call'), 'no tools/call was sent');
+  assert.equal(gw.hits.filter((x) => x === 'POST initialize').length, 1, 'only the listing session was opened');
+  assert.equal(gw.hits.filter((x) => x.startsWith('DELETE')).length, 1);
 });
 
 test('switching back to Mock closes the door: the check answers 409 mock_mode again and the stub is not contacted', async () => {
