@@ -93,3 +93,16 @@ test("the Real modal line names the handshake and the session close, not just th
   expect(MODE_LINES.real).not.toMatch(/only network call/);
   expect(sentences(MODE_LINES.real).length).toBe(2);
 });
+
+test("the Real modal line and the Help text carry the same facts: the probe is skipped when the tools/list is refused, each request has its own session, the handshake is per session", () => {
+  const SKIP = "(skipped if the tools/list is refused)";
+  const help = HELP_SECTIONS.find((s) => s.heading === "Mock and Real").body.join("\n");
+  expect(MODE_LINES.real).toContain(SKIP);
+  expect(help).toContain(SKIP);
+  for (const text of [MODE_LINES.real, help]) {
+    expect(text).toMatch(/each in its own MCP session/);
+    expect(text).toMatch(/initialize handshake/);
+    expect(text).toMatch(/session close/);
+  }
+  expect(help).toMatch(/initialize handshake is repeated for each session that runs/);
+});
