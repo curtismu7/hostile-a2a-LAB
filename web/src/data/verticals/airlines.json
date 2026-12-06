@@ -1,15 +1,15 @@
 {
   "id": "airlines",
-  "displayName": "AirGuard Airlines",
+  "displayName": "{{brand}}",
   "tagline": "Every agent vetted before takeoff",
-  "source": "AirGuard Airlines is a fictional airline (the family's default story); colors from the ID-JAG kit airline pack; vocab rewritten for this demo",
+  "source": "{{brand}} is a fictional airline (the family's default story); colors from the ID-JAG kit airline pack; vocab rewritten for this demo",
   "brand": {
     "primary": "#002244",
     "headerStart": "#002244",
     "headerEnd": "#1414D2"
   },
   "vocab": {
-    "org": "AirGuard Airlines",
+    "org": "{{brand}}",
     "desk": "the revenue accounting team"
   },
   "cast": {
