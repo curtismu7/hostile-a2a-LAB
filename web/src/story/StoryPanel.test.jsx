@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import StoryPanel from "./StoryPanel.jsx";
+import { AIRLINE, findRetiredNames } from "../brand/airlineBrand.js";
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -29,8 +30,9 @@ test("the steps are one exclusive selector: a named group, aria-pressed on the s
 
 test("the vertical re-skins the story and is remembered", async () => {
   render(<StoryPanel mode="roundtrip" />);
-  expect(screen.getByText(/Story S22 · AirGuard Airlines/)).toBeInTheDocument();
-  expect(screen.getByText(/reviews the refunds specialist.s Agent Card for AirGuard Airlines/)).toBeInTheDocument();
+  expect(screen.getByText(new RegExp(`Story S22 · ${AIRLINE.name}`))).toBeInTheDocument();
+  expect(screen.getByText(new RegExp(`reviews the refunds specialist.s Agent Card for ${AIRLINE.name}`))).toBeInTheDocument();
+  expect(findRetiredNames(document.body.textContent)).toEqual([]);
   await userEvent.selectOptions(screen.getByLabelText("Vertical"), "banking");
   expect(screen.getByText(/Story S22 · Super Banking/)).toBeInTheDocument();
   expect(screen.getByText(/reviews the refunds specialist.s Agent Card for the bank/)).toBeInTheDocument();
@@ -51,12 +53,12 @@ test("the panel hides, stays open in presenter mode, and a page with no story re
   expect(container).toBeEmptyDOMElement();
 });
 
-test("a saved generic or banking choice keeps working, and a saved unknown id falls back to AirGuard Airlines", async () => {
+test("a saved generic or banking choice keeps working, and a saved unknown id falls back to AIRLINE.name", async () => {
   localStorage.setItem("hostile-a2a.story.vertical", "generic");
   render(<StoryPanel mode="roundtrip" />);
   expect(screen.getByText(/Story S22 · Generic/)).toBeInTheDocument();
   cleanup();
   localStorage.setItem("hostile-a2a.story.vertical", "retired-pack");
   render(<StoryPanel mode="roundtrip" />);
-  expect(screen.getByText(/Story S22 · AirGuard Airlines/)).toBeInTheDocument();
+  expect(screen.getByText(new RegExp(`Story S22 · ${AIRLINE.name}`))).toBeInTheDocument();
 });
